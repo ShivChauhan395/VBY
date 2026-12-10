@@ -1,0 +1,68 @@
+{
+  "name": "vby-ca-office",
+  "version": "1.0.0",
+  "description": "VBY - CA Office Management System",
+  "main": "src/main.js",
+  "scripts": {
+    "dev": "cross-env NODE_ENV=development node scripts/start-electron.js",
+    "dev:nodemon": "cross-env NODE_ENV=development RUN_BY_NODEMON=true nodemon --watch src --watch config --ext js,json --exec node scripts/start-electron.js",
+    "start": "cross-env NODE_ENV=production node scripts/start-electron.js",
+    "package": "electron-forge package",
+    "make": "electron-forge make",
+    "dist": "electron-builder --win"
+  },
+  "build": {
+    "appId": "com.shiv.vbycaoffice",
+    "productName": "VBY - CA Office Management System",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "VBY CA Office",
+      "artifactName": "VBY-CA-Office-Windows-Setup-${version}.${ext}"
+    },
+    "files": [
+      "src/**/*",
+      "config/**/*",
+      "css/**/*",
+      "js/**/*",
+      "index.html",
+      "package.json"
+    ]
+  },
+  "keywords": [
+    "ca-office",
+    "electron",
+    "desktop-app"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@electron-forge/cli": "^8.0.1",
+    "@electron-forge/maker-squirrel": "^8.0.1",
+    "@electron-forge/maker-zip": "^8.0.1",
+    "chokidar": "^4.0.3",
+    "cross-env": "^7.0.3",
+    "electron": "^34.0.0",
+    "electron-builder": "^26.18.0",
+    "nodemon": "^3.1.9"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "electron-squirrel-startup": "^1.0.1"
+  }
+}

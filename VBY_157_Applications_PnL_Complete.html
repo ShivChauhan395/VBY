@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VBY - CA Office Management System</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+  <!-- Application Admin Lock Screen -->
+  <div id="appLockScreen" style="position:fixed;inset:0;background:#0d1829;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;">
+    <div style="background:#ffffff;border-radius:18px;box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);width:min(420px,94vw);padding:32px 28px;text-align:center;">
+      <div style="width:58px;height:58px;border-radius:16px;background:linear-gradient(135deg,#2457d6,#53a3f5);color:white;display:grid;place-items:center;font-size:26px;font-weight:900;margin:0 auto 16px;">CA</div>
+      <h2 style="margin:0 0 6px;color:#182338;font-size:22px;font-weight:750;">CA Office System</h2>
+      <p style="margin:0 0 20px;color:#64748b;font-size:13px;">Enter admin password to unlock the dashboard</p>
+      
+      <div id="lockErrorMsg" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:9px 12px;border-radius:8px;font-size:13px;font-weight:600;margin-bottom:16px;text-align:left;"></div>
+
+      <form onsubmit="unlockApp(event)" style="display:flex;flex-direction:column;gap:14px;text-align:left;">
+        <div>
+          <label style="display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px;">Admin Password</label>
+          <div style="position:relative;display:flex;align-items:center;">
+            <input id="appLockPassword" type="password" placeholder="Enter password (default: admin123)" autocomplete="current-password" autofocus required style="padding-right:40px;width:100%;">
+            <button type="button" onclick="toggleLockPasswordVisibility()" style="position:absolute;right:8px;background:none;border:none;cursor:pointer;padding:6px;color:#64748b;font-size:16px;" title="Show/Hide Password">👁</button>
+          </div>
+        </div>
+        <button type="submit" class="primary" style="padding:12px;font-size:14px;font-weight:600;border-radius:8px;margin-top:6px;width:100%;">Unlock Dashboard</button>
+      </form>
+      <div style="margin-top:18px;font-size:12px;color:#94a3b8;">Protected Local & Cloud Workspace · Default: admin123</div>
+    </div>
+  </div>
+
+  <header>
+    <div class="brand">
+      <div class="logo">CA</div><span id="appName">CA Office Management System</span>
+      <span id="syncStatusBadge" style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:600;margin-left:10px;background:#eef3fc;color:#2563eb;">◌ Connecting...</span>
+    </div>
+    <div><button class="ghost" onclick="lockApp()" title="Lock dashboard">🔒 Lock</button> <button class="ghost" onclick="exportData()">Export Backup</button> <button class="secondary"
+        onclick="document.getElementById('importFile').click()">Import Backup</button><input id="importFile" type="file"
+        accept=".json" hidden onchange="importData(event)"></div>
+  </header>
+  <div class="layout">
+    <aside>
+      <div class="nav active" data-page="dashboard">▦ &nbsp; Dashboard</div>
+      <div class="nav" data-page="clients">▤ &nbsp; Client & Applications</div>
+      <div class="nav" data-page="reports" onclick="openReports()">▧ &nbsp; Reports</div>
+      <div class="nav" data-page="pnl">₹ &nbsp; P&amp;L</div>
+      <div class="nav" data-page="logs">◷ &nbsp; Activity Log</div>
+      <div class="nav" data-page="settings">⚙ &nbsp; Settings</div>
+    </aside>
+    <main>
+      <section id="dashboard" class="section active">
+        <div class="topline">
+          <div>
+            <h1>Dashboard</h1>
+            <div class="sub">Office overview · Live local workspace</div>
+          </div><button class="primary" onclick="openForm()">+ Add Client / Application</button>
+        </div>
+        <div class="cards pending-cards">
+          <div class="card pending-card clickable" onclick="showAllApplications()"><label>Total
+              Applications</label><strong id="cApps">0</strong><small>Click to view all applicants</small></div>
+          <div class="card pending-card clickable" onclick="showPendingList('submission')"><label>Pending
+              Submission</label><strong id="pendingSubmissionCount">0</strong><small>Click to view applicants awaiting
+              submission</small></div>
+          <div class="card pending-card clickable" onclick="showPendingList('sanction')"><label>Pending Sanction
+              File</label><strong id="pendingSanctionCount">0</strong><small>Click to view applicants awaiting
+              sanction</small></div>
+          <div class="card pending-card clickable" onclick="showPendingList('fee')"><label>Pending Fees</label><strong
+              id="pendingFeeCount">0</strong><small>Click to view applicants with fees pending</small></div>
+          <div class="card pending-card clickable" onclick="showPendingList('payment')"><label>Pending
+              Payments</label><strong id="pendingPaymentCount">0</strong><small>Click to view applicants with payments
+              pending</small></div>
+        </div>
+        <div class="panel">
+          <h3 style="margin:0 0 12px">Applications by Area</h3>
+          <div id="areaCards" class="cards" style="margin:0"></div>
+        </div>
+      </section>
+      <section id="clients" class="section">
+        <div class="topline">
+          <div>
+            <h1>Client & Applications</h1>
+            <div class="sub">Unified view of client, application, fees and payment details</div>
+          </div><button class="primary" onclick="openForm()">+ Add New</button>
+        </div>
+        <div id="pendingTotals" class="panel" style="display:none;margin-bottom:14px"></div>
+        <div class="toolbar"><input id="search" placeholder="Search name, mobile, serial no. or application no."
+            oninput="render()"><button class="primary" onclick="openBulkPayment()">Bulk Payment Update</button><button
+            class="secondary" onclick="exportExcel()">Export Excel</button><button class="secondary"
+            onclick="document.getElementById('excelImportFile').click()">Import Excel</button><input
+            id="excelImportFile" type="file" accept=".xlsx,.xls,.csv" hidden onchange="importExcel(event)"></div>
+        <div class="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Serial No.</th>
+                <th>Client Name</th>
+                <th>Mobile</th>
+                <th>Portal ID</th>
+                <th>Portal Password</th>
+                <th>Application No.</th>
+                <th>Submission</th>
+                <th>Sanction</th>
+                <th>Reference</th>
+                <th>Dealer</th>
+                <th>Ex-show</th>
+                <th>On-road</th>
+                <th>Dealer %</th>
+                <th>Fees Decided</th>
+                <th>Fee Received</th>
+                <th>Received Date</th>
+                <th>Received by</th>
+                <th>Payment Decided</th>
+                <th>Payment Paid</th>
+                <th>Payment Date</th>
+                <th>Paid by</th>
+                <th>DIC %</th>
+                <th>Net Amount</th>
+                <th>Remarks</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div id="emptyTable" class="empty">No records found. Add your first client.</div>
+      </section>
+      <section id="reports" class="section">
+        <div class="topline">
+          <div>
+            <h1>Reports</h1>
+            <div class="sub">Filter applicants using any available field</div>
+          </div><button class="secondary" onclick="exportReportCSV()">Export Report CSV</button>
+        </div>
+        <div id="reportLogin" class="panel" style="max-width:480px">
+          <h3>Admin Login</h3>
+          <div class="field"><label>Reports Password</label><input id="reportPasswordInput" type="password"
+              placeholder="Enter admin password"></div>
+          <div style="margin-top:12px"><button class="primary" onclick="unlockReports()">Login</button></div><small
+            class="note">Reports are password protected.</small>
+        </div>
+        <div id="reportWorkspace" style="display:none">
+          <div class="panel">
+            <h3>Filters</h3>
+            <div id="reportFilters" class="formgrid"></div>
+            <div id="reportResultCount" style="margin-top:10px;font-weight:600;color:#2457d6"></div>
+            <div id="reportTotals" style="margin-top:8px;font-weight:600;line-height:1.8"></div>
+            <div style="display:flex;gap:8px;margin-top:14px"><button class="primary" onclick="renderReport()">Apply
+                Filters</button><button class="secondary" onclick="clearReportFilters()">Clear</button></div>
+          </div>
+          <div class="tablewrap" style="margin-top:14px">
+            <table>
+              <thead>
+                <tr>
+                  <th>Serial No.</th>
+                  <th>Client Name</th>
+                  <th>Mobile</th>
+                  <th>Portal ID</th>
+                  <th>Portal Password</th>
+                  <th>Application Number</th>
+                  <th>Submission Date</th>
+                  <th>Sanction Date</th>
+                  <th>Reference</th>
+                  <th>Dealer</th>
+                  <th>Ex-show</th>
+                  <th>On-road</th>
+                  <th>Dealer %</th>
+                  <th>Fees Decided</th>
+                  <th>Fee Received</th>
+                  <th>Received Date</th>
+                  <th>Received by</th>
+                  <th>Payment Decided</th>
+                  <th>Payment Paid</th>
+                  <th>Payment Date</th>
+                  <th>Paid by</th>
+                  <th>DIC %</th>
+                  <th>Net Amount</th>
+                  <th>Remarks</th>
+                </tr>
+              </thead>
+              <tbody id="reportRows"></tbody>
+            </table>
+          </div>
+          <div id="reportEmpty" class="empty">No matching records.</div>
+        </div>
+      </section>
+      <section id="pnl" class="section">
+        <div class="topline">
+          <div>
+            <h1>Profit &amp; Loss</h1>
+            <div class="sub">Financial-year-wise income, expenses and net profit/loss</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="pnlYear"
+              style="min-width:150px" onchange="renderPnl()"></select><button class="secondary"
+              onclick="exportPnlCSV()">Export P&amp;L CSV</button><button class="primary" onclick="openPnlEntry()">+ Add
+              Income / Expense</button></div>
+        </div>
+        <div class="cards" id="pnlSummary"></div>
+        <div class="panel" style="margin-bottom:14px">
+          <h3 style="margin:0 0 8px">Statement summary</h3>
+          <div id="pnlFormula" class="sub"></div>
+          <div id="pnlBreakdown" style="margin-top:12px;line-height:2"></div>
+        </div>
+        <div class="panel" style="margin-bottom:14px">
+          <h3 style="margin:0 0 8px">Manual income &amp; expenses</h3>
+          <div class="sub" style="margin-bottom:12px">Add rent, electricity, salary, stationery, bank interest or other
+            receipts. Entries are saved separately from client applications.</div>
+          <div class="tablewrap">
+            <table style="min-width:700px">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Description</th>
+                  <th>Category</th>
+                  <th>Amount</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="pnlManualRows"></tbody>
+            </table>
+          </div>
+          <div id="pnlManualEmpty" class="empty">No manual entries for this financial year.</div>
+        </div>
+        <div class="panel">
+          <h3 style="margin:0 0 8px">Calculation notes</h3><small class="note">Application income uses Fee Received and
+            Received Date. Application expense uses Payment Paid and Payment Date. Figures update as soon as an
+            application is saved or imported; no need to wait for year-end. Only transactions dated in the selected
+            financial year are included. Fees Decided and Payment Decided are not counted until actually received/paid.
+            Add other income and expenses manually with their transaction dates.</small>
+        </div>
+      </section>
+      <section id="logs" class="section">
+        <div class="topline">
+          <div>
+            <h1>Activity Log</h1>
+            <div class="sub">History of changes and data management</div>
+          </div>
+        </div>
+        <div class="panel" style="margin-bottom:16px">
+          <h3 style="margin:0 0 10px">Data Delete</h3>
+          <div class="sub" style="margin-bottom:12px">Delete application records for a selected month and year. Activity
+            history will remain available.</div>
+          <div class="formgrid">
+            <div class="field"><label>Delete records based on</label><select id="dataDeleteDateField">
+                <option value="submission">Submission Date</option>
+                <option value="sanction">Sanction Date</option>
+                <option value="receivedDate">Received Date</option>
+                <option value="paymentDate">Payment Date</option>
+              </select></div>
+            <div class="field"><label>Month</label><select id="dataDeleteMonth">
+                <option value="">Select Month</option>
+                <option value="01">January</option>
+                <option value="02">February</option>
+                <option value="03">March</option>
+                <option value="04">April</option>
+                <option value="05">May</option>
+                <option value="06">June</option>
+                <option value="07">July</option>
+                <option value="08">August</option>
+                <option value="09">September</option>
+                <option value="10">October</option>
+                <option value="11">November</option>
+                <option value="12">December</option>
+              </select></div>
+            <div class="field"><label>Year</label><select id="dataDeleteYear">
+                <option value="">Select Year</option>
+              </select></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="danger"
+              onclick="deleteDataByMonthYear()">Delete Selected Month Data</button><button class="danger"
+              onclick="deleteAllApplicationData()">Delete All Application Data</button></div><small
+            class="note">Deletion requires confirmation. Deleted application records are permanently removed; a deletion
+            entry is added to Activity Log.</small>
+        </div>
+        <div class="panel" style="margin-bottom:14px">
+          <h3 style="margin:0 0 12px">Activity History — All Changes</h3>
+          <div class="sub">Shows additions, edits and deletions recorded in the app.</div>
+        </div>
+        <div class="tablewrap">
+          <table style="min-width:700px">
+            <thead>
+              <tr>
+                <th>Date & Time</th>
+                <th>Action</th>
+                <th>Serial No.</th>
+                <th>Client</th>
+                <th>Details</th>
+                <th>PC</th>
+              </tr>
+            </thead>
+            <tbody id="logRows"></tbody>
+          </table>
+        </div>
+        <div id="emptyLogs" class="empty">No activity recorded yet.</div>
+      </section>
+      <section id="settings" class="section">
+        <div class="topline">
+          <div>
+            <h1>Settings</h1>
+            <div class="sub">Application preferences and calculation rates</div>
+          </div>
+        </div>
+        <div class="panel" style="max-width:650px">
+          <div class="formgrid">
+            <div class="field"><label>Application Name</label><input id="settingName"
+                value="CA Office Management System"></div>
+            <div class="field"><label>Default DIC Commission (%)</label><input id="settingDic" type="number" step="0.01"
+                value="1.05"></div>
+            <div class="field"><label>Default Dealer Commission (%)</label><input id="settingDealer" type="number"
+                step="0.01" value="1.30"></div>
+          </div><small class="note">Updated rates are applied to new/edited applications. Existing records retain their
+            saved rate until edited.</small>
+          <h3 style="margin-top:22px">Admin Password (App Unlock & Reports)</h3>
+          <div class="formgrid">
+            <div class="field"><label>Current Password</label><input id="currentReportPassword" type="password"
+                placeholder="Enter current password"></div>
+            <div class="field"><label>New Password</label><input id="newReportPassword" type="password"
+                placeholder="Enter new password"></div>
+            <div class="field"><label>Confirm New Password</label><input id="confirmReportPassword" type="password"
+                placeholder="Confirm new password"></div>
+          </div><small class="note">Password change requires the current password. Default password: admin123. Changes automatically sync to the cloud.</small>
+          <div style="margin-top:10px"><button type="button" class="secondary" onclick="changeReportsPassword()">Change
+              Admin Password</button></div>
+          <h3 style="margin-top:22px">Dealer / Agent List</h3>
+          <div class="field"><label>One dealer name per line (edit existing or add new)</label><textarea
+              id="settingDealers" rows="7"></textarea></div>
+          <h3 style="margin-top:22px">Area-wise Portal Login</h3>
+          <div class="formgrid">
+            <div class="field"><label>Surat / Navsari / Other Portal ID</label><input id="portalCommonId"></div>
+            <div class="field"><label>Surat / Navsari / Other Password</label><input id="portalCommonPass"></div>
+            <div class="field"><label>Valsad Portal ID</label><input id="portalValsadId"></div>
+            <div class="field"><label>Valsad Password</label><input id="portalValsadPass"></div>
+          </div><small class="note">These login details are used as defaults for new applications. You can still edit
+            them manually in an application.</small>
+          <div style="margin-top:15px"><button class="primary" onclick="saveSettings()">Save Settings</button></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="modal" id="pnlEntryModal">
+    <div class="dialog" style="max-width:620px">
+      <div class="dialoghead">
+        <h2 id="pnlEntryTitle" style="margin:0">Add P&amp;L Entry</h2><button class="ghost"
+          onclick="closePnlEntry()">✕</button>
+      </div>
+      <form onsubmit="savePnlEntry(event)"><input type="hidden" id="pnlEntryId">
+        <div class="formgrid">
+          <div class="field"><label>Entry Type</label><select id="pnlEntryType">
+              <option value="income">Other Income</option>
+              <option value="expense">Other Expense</option>
+            </select></div>
+          <div class="field"><label>Transaction Date</label><input id="pnlEntryDate" type="date" required></div>
+          <div class="field"><label>Amount (₹)</label><input id="pnlEntryAmount" type="number" min="0.01" step="0.01"
+              required></div>
+          <div class="field"><label>Category</label><input id="pnlEntryCategory"
+              placeholder="e.g. Rent, Salary, Interest"></div>
+          <div class="field full"><label>Description / Particulars</label><input id="pnlEntryDescription" required>
+          </div>
+        </div><small class="note">Use the date the amount was actually received or paid.</small>
+        <div class="dialogfoot"><button type="button" class="ghost" onclick="closePnlEntry()">Cancel</button><button
+            type="submit" class="primary">Save Entry</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="modal" id="detailModal">
+    <div class="dialog" style="max-width:420px">
+      <div class="dialoghead">
+        <h2 id="detailTitle">Pending Details</h2><button class="ghost" onclick="closeDetails()">✕</button>
+      </div>
+      <div id="detailBody" style="padding:18px"></div>
+      <div class="dialogfoot"><button class="primary" onclick="closeDetails()">Close</button></div>
+    </div>
+  </div>
+  <div class="modal" id="bulkPaymentModal">
+    <div class="dialog" style="width:min(1400px,98vw)">
+      <div class="dialoghead">
+        <div>
+          <h2 style="margin:0">Bulk Payment Update</h2>
+          <div class="sub">Select applicants and update payment details together, or edit each row directly.</div>
+        </div><button class="ghost" onclick="closeBulkPayment()">✕</button>
+      </div>
+      <div class="panel" style="margin-bottom:14px;background:#f8faff">
+        <h3 style="margin:0 0 10px">Apply same details to selected applicants</h3>
+        <div class="formgrid">
+          <div class="field"><label>Sanction Date</label><input id="bulkSanction" placeholder="DD/MM/YYYY"
+              maxlength="10" inputmode="numeric"></div>
+          <div class="field"><label>Payment Date</label><input id="bulkPaymentDate" placeholder="DD/MM/YYYY"
+              maxlength="10" inputmode="numeric"></div>
+          <div class="field"><label>Paid by</label><select id="bulkPaidBy">
+              <option value="">Do not change</option>
+              <option>Mihir</option>
+              <option>Sachin</option>
+            </select></div>
+        </div><small class="note">Only filled fields will be applied. Blank fields will not overwrite existing
+          data.</small>
+        <div style="margin-top:10px"><button class="secondary" onclick="applyBulkCommon()">Apply to Selected</button>
+        </div>
+      </div>
+      <div class="toolbar"><input id="bulkSearch" placeholder="Search client, serial no. or application no."
+          oninput="renderBulkPaymentRows()"><button class="secondary" onclick="selectAllBulk(true)">Select All
+          Visible</button><button class="ghost" onclick="selectAllBulk(false)">Deselect All</button></div>
+      <div class="tablewrap">
+        <table style="min-width:1150px">
+          <thead>
+            <tr>
+              <th>Select</th>
+              <th>Serial No.</th>
+              <th>Client Name</th>
+              <th>Application No.</th>
+              <th>Sanction Date</th>
+              <th>Payment Date</th>
+              <th>Paid by</th>
+              <th>Payment Paid (₹)</th>
+            </tr>
+          </thead>
+          <tbody id="bulkPaymentRows"></tbody>
+        </table>
+      </div>
+      <div class="dialogfoot"><span id="bulkSelectedCount" class="sub" style="margin-right:auto;align-self:center">0
+          selected</span><button class="ghost" onclick="closeBulkPayment()">Cancel</button><button class="primary"
+          onclick="saveBulkPayment()">Save All Changes</button></div>
+    </div>
+  </div>
+  <div class="modal" id="modal">
+    <div class="dialog">
+      <div class="dialoghead">
+        <h2 id="formTitle">Add Client / Application</h2><button class="ghost" onclick="closeForm()">✕</button>
+      </div>
+      <div id="formAlert" style="display:none;align-items:center;gap:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:13px;font-weight:600;"></div>
+      <form id="recordForm" onsubmit="saveRecord(event)"><input type="hidden" id="editIndex">
+        <div class="formgrid" id="formFields"></div>
+        <div class="dialogfoot"><button type="button" class="ghost" onclick="closeForm()">Cancel</button><button
+            type="submit" class="primary">Save Record</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="js/libs/supabase.js"></script>
+
+  <!-- Database & Realtime Service -->
+  <script src="js/db.js"></script>
+
+  <!-- Application Script -->
+  <script src="js/script.js"></script>
+</body>
+
+</html>
